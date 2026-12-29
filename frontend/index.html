@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Perch | Campus board</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#193d35;font:16px system-ui}header{background:#143f37;color:white;padding:20px 7%;display:flex;align-items:center;gap:12px}strong{font:bold 32px Georgia}header span{margin-left:auto;color:#d2ebac}main{max-width:1050px;margin:40px auto;padding:0 24px}h1{font:normal 48px Georgia;margin:0 0 26px}section{display:grid;grid-template-columns:36% 1fr;gap:24px;align-items:start}form,article{padding:24px;border-radius:18px;background:white;border:1px solid #dce3da;margin-bottom:16px}form{background:#dfedc6}input,textarea,button{font:inherit;padding:11px;border-radius:9px;border:none}input,textarea{display:block;margin:7px 0 18px;width:100%;resize:vertical}button{background:#edf2ec;color:inherit;cursor:pointer;margin-right:6px;font-size:14px}button:hover{background:#bad7ba}form button:first-of-type{background:#143f37;color:white;width:100%;margin-bottom:6px}h2{margin:0 0 17px;font: bold 24px Georgia}p,h2{overflow-wrap:anywhere}p{white-space:pre-wrap;line-height:1.5;color:#405950}small,label{font-size:13px;font-weight:600}article small{float:right;color:#58766c}article button:last-child{float:right;color:#974433}svg{width:40px}@media(max-width:700px){section{display:block}h1{font-size:36px}header span{font-size:12px}}
+</style><header><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#d7ed9b" d="M2 9L23 20Q27 -1 40 12L48 15L41 19Q37 43 12 37L2 42L9 30Z"/><circle cx="34" cy="13" r="2"/><path fill="#63b595" d="M3 16L30 26Q10 35 3 16"/></svg><strong>Perch</strong><span>CSE343 &nbsp; / &nbsp; Campus community</span></header>
+<main id="root"></main><script src="/react.js"></script><script src="/react-dom.js"></script><script>
+const h=React.createElement;
+function Board(){
+ const [posts,setPosts]=React.useState(null),[edit,setEdit]=React.useState(null),[error,setError]=React.useState('');
+ async function sync(path='',method='GET',body){
+  try{
+   setError('');
+   const r=await fetch('/api/posts'+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   if(!r.ok)throw Error();
+   if(method==='GET')setPosts(await r.json());
+   else {if(body)setEdit(null);await sync()}
+   return true
+  }catch{setError('Could not reach the board. Check the server and database.');return false}
+ }
+ React.useEffect(()=>{sync()},[]);
+ async function submit(e){
+   e.preventDefault();const form=e.target;
+   if(await sync(edit?'/'+edit._id:'',edit?'PUT':'POST',Object.fromEntries(new FormData(form))))form.reset()
+ }
+ return h(React.Fragment,null,h('h1',null,'Campus board'),error&&h('p',{role:'alert'},error),
+ h('section',null,h('form',{key:edit?edit._id:'new',onSubmit:submit},
+ h('h2',null,edit?'Edit post':'Share an update'),
+ h('label',null,'Title',h('input',{name:'title',required:true,maxLength:80,defaultValue:edit?.title,placeholder:'What’s happening?'})),
+ h('label',null,'Message',h('textarea',{rows:5,name:'content',required:true,maxLength:500,defaultValue:edit?.content,placeholder:'Add the details…'})),
+ h('button',null,edit?'Save changes':'Publish post'),edit&&h('button',{type:'button',onClick:()=>setEdit(null)},'Cancel')),
+ h('div',null,posts===null?(error?'':'Loading…'):posts.length===0?'No posts yet. Share the first update.':posts.map(p=>h('article',{key:p._id},
+ h('small',null,new Date(p.createdAt).toLocaleDateString('en-GB',{day:'numeric',month:'short'})),h('h2',null,p.title),h('p',null,p.content),
+ h('button',{onClick:()=>sync('/'+p._id+'/like','POST')},'♡ Like · '+p.likes),
+ h('button',{onClick:()=>setEdit(p)},'Edit'),
+ h('button',{onClick:()=>{if(confirm('Delete this post?')){setEdit(null);sync('/'+p._id,'DELETE')}}},'Delete'))))))
+}
+ReactDOM.createRoot(document.querySelector('#root')).render(h(Board))
+</script></html>
